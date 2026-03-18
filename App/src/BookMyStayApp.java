@@ -1,105 +1,105 @@
 import java.util.*;
 
-// Add-On Service Entity
-class AddOnService {
-    private String serviceName;
-    private double cost;
+// Reservation Entity (Final confirmed booking)
+class Reservation {
+    private String reservationId;
+    private String guestName;
+    private String roomType;
 
-    public AddOnService(String serviceName, double cost) {
-        this.serviceName = serviceName;
-        this.cost = cost;
+    public Reservation(String reservationId, String guestName, String roomType) {
+        this.reservationId = reservationId;
+        this.guestName = guestName;
+        this.roomType = roomType;
     }
 
-    public String getServiceName() {
-        return serviceName;
+    public String getReservationId() {
+        return reservationId;
     }
 
-    public double getCost() {
-        return cost;
+    public String getGuestName() {
+        return guestName;
+    }
+
+    public String getRoomType() {
+        return roomType;
     }
 
     @Override
     public String toString() {
-        return serviceName + " (₹" + cost + ")";
+        return "Reservation ID: " + reservationId +
+                ", Guest: " + guestName +
+                ", Room Type: " + roomType;
     }
 }
 
-// Add-On Service Manager
-class AddOnServiceManager {
+// Booking History (Stores confirmed bookings)
+class BookingHistory {
+    private List<Reservation> history = new ArrayList<>();
 
-    // Map: Reservation ID -> List of Services
-    private Map<String, List<AddOnService>> reservationServices = new HashMap<>();
-
-    // Add services to a reservation
-    public void addService(String reservationId, AddOnService service) {
-        reservationServices.putIfAbsent(reservationId, new ArrayList<>());
-        reservationServices.get(reservationId).add(service);
-
-        System.out.println("Added service: " + service + " to Reservation ID: " + reservationId);
+    // Add confirmed reservation
+    public void addReservation(Reservation reservation) {
+        history.add(reservation);
+        System.out.println("Stored booking: " + reservation.getReservationId());
     }
 
-    // View services for a reservation
-    public void viewServices(String reservationId) {
-        System.out.println("\nServices for Reservation ID: " + reservationId);
+    // Retrieve all bookings
+    public List<Reservation> getAllReservations() {
+        return history;
+    }
+}
 
-        List<AddOnService> services = reservationServices.get(reservationId);
+// Reporting Service (Read-only analysis)
+class BookingReportService {
 
-        if (services == null || services.isEmpty()) {
-            System.out.println("No services selected.");
-            return;
-        }
-
-        for (AddOnService s : services) {
-            System.out.println(s);
+    // Display all bookings
+    public void showAllBookings(List<Reservation> reservations) {
+        System.out.println("\n--- Booking History ---");
+        for (Reservation r : reservations) {
+            System.out.println(r);
         }
     }
 
-    // Calculate total cost
-    public double calculateTotalCost(String reservationId) {
-        List<AddOnService> services = reservationServices.get(reservationId);
+    // Generate summary report
+    public void generateSummary(List<Reservation> reservations) {
+        System.out.println("\n--- Booking Summary Report ---");
 
-        if (services == null) return 0;
+        Map<String, Integer> roomCount = new HashMap<>();
 
-        double total = 0;
-        for (AddOnService s : services) {
-            total += s.getCost();
+        for (Reservation r : reservations) {
+            String type = r.getRoomType();
+            roomCount.put(type, roomCount.getOrDefault(type, 0) + 1);
         }
-        return total;
+
+        for (String type : roomCount.keySet()) {
+            System.out.println("Room Type: " + type + " -> Bookings: " + roomCount.get(type));
+        }
+
+        System.out.println("Total Bookings: " + reservations.size());
     }
 }
 
 // Main Class
-public class UseCase7AddOnServiceSelection {
+public class UseCase8BookingHistoryReport {
 
     public static void main(String[] args) {
 
-        // Step 1: Assume existing reservation IDs from Use Case 6
-        String reservation1 = "R101";
-        String reservation2 = "R102";
+        // Step 1: Booking History
+        BookingHistory history = new BookingHistory();
 
-        // Step 2: Create Add-On Services
-        AddOnService wifi = new AddOnService("WiFi", 200);
-        AddOnService breakfast = new AddOnService("Breakfast", 500);
-        AddOnService spa = new AddOnService("Spa", 1500);
+        // Step 2: Simulate confirmed bookings (from Use Case 6)
+        history.addReservation(new Reservation("R101", "Alice", "Single"));
+        history.addReservation(new Reservation("R102", "Bob", "Suite"));
+        history.addReservation(new Reservation("R103", "Charlie", "Single"));
+        history.addReservation(new Reservation("R104", "Diana", "Double"));
 
-        // Step 3: Manager
-        AddOnServiceManager manager = new AddOnServiceManager();
+        // Step 3: Reporting Service
+        BookingReportService reportService = new BookingReportService();
 
-        // Step 4: Guest selects services
-        manager.addService(reservation1, wifi);
-        manager.addService(reservation1, breakfast);
+        // Step 4: View history
+        List<Reservation> allBookings = history.getAllReservations();
+        reportService.showAllBookings(allBookings);
 
-        manager.addService(reservation2, spa);
-
-        // Step 5: View services
-        manager.viewServices(reservation1);
-        manager.viewServices(reservation2);
-
-        // Step 6: Calculate total cost
-        System.out.println("\nTotal Add-On Cost for " + reservation1 + ": ₹" +
-                manager.calculateTotalCost(reservation1));
-
-        System.out.println("Total Add-On Cost for " + reservation2 + ": ₹" +
-                manager.calculateTotalCost(reservation2));
+        // Step 5: Generate summary
+        reportService.generateSummary(allBookings);
     }
 }
