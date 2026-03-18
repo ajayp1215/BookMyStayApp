@@ -1,104 +1,83 @@
 import java.util.*;
 
-// Room Domain Model
-class Room {
-    private String type;
-    private double price;
-    private List<String> amenities;
+// Reservation Entity (Represents booking intent)
+class Reservation {
+    private String guestName;
+    private String roomType;
 
-    public Room(String type, double price, List<String> amenities) {
-        this.type = type;
-        this.price = price;
-        this.amenities = amenities;
+    public Reservation(String guestName, String roomType) {
+        this.guestName = guestName;
+        this.roomType = roomType;
     }
 
-    public String getType() {
-        return type;
+    public String getGuestName() {
+        return guestName;
     }
 
-    public double getPrice() {
-        return price;
+    public String getRoomType() {
+        return roomType;
     }
 
-    public List<String> getAmenities() {
-        return amenities;
-    }
-}
-
-// Inventory (State Holder)
-class Inventory {
-    private Map<String, Integer> roomAvailability = new HashMap<>();
-
-    public void addRoom(String roomType, int count) {
-        roomAvailability.put(roomType, count);
-    }
-
-    // Read-only access
-    public int getAvailability(String roomType) {
-        return roomAvailability.getOrDefault(roomType, 0);
-    }
-
-    public Set<String> getAllRoomTypes() {
-        return roomAvailability.keySet();
+    @Override
+    public String toString() {
+        return "Guest: " + guestName + ", Room Type: " + roomType;
     }
 }
 
-// Search Service (Read-Only Logic)
-class SearchService {
-    private Inventory inventory;
-    private Map<String, Room> roomData;
+// Booking Request Queue (FIFO Handling)
+class BookingRequestQueue {
+    private Queue<Reservation> queue;
 
-    public SearchService(Inventory inventory, Map<String, Room> roomData) {
-        this.inventory = inventory;
-        this.roomData = roomData;
+    public BookingRequestQueue() {
+        queue = new LinkedList<>();
     }
 
-    public void searchAvailableRooms() {
-        System.out.println("\nAvailable Rooms:\n");
+    // Add request to queue
+    public void addRequest(Reservation reservation) {
+        queue.offer(reservation);
+        System.out.println("Booking request added: " + reservation);
+    }
 
-        for (String type : inventory.getAllRoomTypes()) {
-            int available = inventory.getAvailability(type);
-
-            // Validation: only show available rooms
-            if (available > 0) {
-                Room room = roomData.get(type);
-
-                // Defensive check
-                if (room != null) {
-                    System.out.println("Room Type: " + room.getType());
-                    System.out.println("Price: ₹" + room.getPrice());
-                    System.out.println("Amenities: " + room.getAmenities());
-                    System.out.println("Available: " + available);
-                    System.out.println("-----------------------------");
-                }
-            }
+    // View all requests (without removing)
+    public void viewRequests() {
+        System.out.println("\nCurrent Booking Queue:");
+        if (queue.isEmpty()) {
+            System.out.println("No booking requests.");
+            return;
         }
+
+        for (Reservation r : queue) {
+            System.out.println(r);
+        }
+    }
+
+    // Peek next request (FIFO)
+    public Reservation peekNext() {
+        return queue.peek();
     }
 }
 
 // Main Class
-public class UseCase4RoomSearch {
+public class UseCase5BookingRequestQueue {
     public static void main(String[] args) {
 
-        // Step 1: Setup Inventory
-        Inventory inventory = new Inventory();
-        inventory.addRoom("Single", 3);
-        inventory.addRoom("Double", 0); // Unavailable
-        inventory.addRoom("Suite", 2);
+        // Step 1: Initialize Queue
+        BookingRequestQueue requestQueue = new BookingRequestQueue();
 
-        // Step 2: Setup Room Data
-        Map<String, Room> roomData = new HashMap<>();
-        roomData.put("Single", new Room("Single", 2000,
-                Arrays.asList("WiFi", "TV")));
-        roomData.put("Double", new Room("Double", 3500,
-                Arrays.asList("WiFi", "TV", "AC")));
-        roomData.put("Suite", new Room("Suite", 5000,
-                Arrays.asList("WiFi", "TV", "AC", "Mini Bar")));
+        // Step 2: Simulate Incoming Booking Requests
+        requestQueue.addRequest(new Reservation("Alice", "Single"));
+        requestQueue.addRequest(new Reservation("Bob", "Suite"));
+        requestQueue.addRequest(new Reservation("Charlie", "Double"));
+        requestQueue.addRequest(new Reservation("Diana", "Suite"));
 
-        // Step 3: Search Service
-        SearchService searchService = new SearchService(inventory, roomData);
+        // Step 3: View Queue (Preserves Order)
+        requestQueue.viewRequests();
 
-        // Step 4: Perform Search (Read-only)
-        searchService.searchAvailableRooms();
+        // Step 4: Show Next Request (FIFO)
+        Reservation next = requestQueue.peekNext();
+        System.out.println("\nNext request to process:");
+        if (next != null) {
+            System.out.println(next);
+        }
     }
 }
