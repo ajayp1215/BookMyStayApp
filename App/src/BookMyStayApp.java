@@ -1,13 +1,22 @@
+import java.io.*;
 import java.util.*;
 
-// Reservation Entity
-class Reservation {
+// Reservation Entity (Serializable)
+class Reservation implements Serializable {
+    private static final long serialVersionUID = 1L;
+
+    private String reservationId;
     private String guestName;
     private String roomType;
 
-    public Reservation(String guestName, String roomType) {
+    public Reservation(String reservationId, String guestName, String roomType) {
+        this.reservationId = reservationId;
         this.guestName = guestName;
         this.roomType = roomType;
+    }
+
+    public String getReservationId() {
+        return reservationId;
     }
 
     public String getGuestName() {
@@ -17,134 +26,140 @@ class Reservation {
     public String getRoomType() {
         return roomType;
     }
+
+    @Override
+    public String toString() {
+        return reservationId + " | " + guestName + " | " + roomType;
+    }
 }
 
-// Thread-Safe Inventory Service
-class InventoryService {
+// Inventory Service (Serializable)
+class InventoryService implements Serializable {
+    private static final long serialVersionUID = 1L;
+
     private Map<String, Integer> availability = new HashMap<>();
 
-    public InventoryService() {
-        availability.put("Single", 2);
-        availability.put("Suite", 1);
+    public void addRoom(String type, int count) {
+        availability.put(type, count);
     }
 
-    // Synchronized critical section
-    public synchronized boolean allocateRoom(String type) {
-        int available = availability.getOrDefault(type, 0);
-
-        if (available > 0) {
-            availability.put(type, available - 1);
-            return true;
-        }
-        return false;
+    public Map<String, Integer> getAvailabilityMap() {
+        return availability;
     }
 
-    public synchronized void displayInventory() {
-        System.out.println("\nFinal Inventory:");
+    public void displayInventory() {
+        System.out.println("\nInventory State:");
         for (String type : availability.keySet()) {
             System.out.println(type + " -> " + availability.get(type));
         }
     }
 }
 
-// Thread-Safe Booking Queue
-class BookingQueue {
-    private Queue<Reservation> queue = new LinkedList<>();
+// Booking History (Serializable)
+class BookingHistory implements Serializable {
+    private static final long serialVersionUID = 1L;
 
-    public synchronized void addRequest(Reservation r) {
-        queue.offer(r);
+    private List<Reservation> reservations = new ArrayList<>();
+
+    public void addReservation(Reservation r) {
+        reservations.add(r);
     }
 
-    public synchronized Reservation getRequest() {
-        return queue.poll();
+    public List<Reservation> getReservations() {
+        return reservations;
     }
 
-    public synchronized boolean isEmpty() {
-        return queue.isEmpty();
+    public void display() {
+        System.out.println("\nBooking History:");
+        for (Reservation r : reservations) {
+            System.out.println(r);
+        }
     }
 }
 
-// Booking Processor (Runnable)
-class BookingProcessor implements Runnable {
+// Wrapper class for full system state
+class SystemState implements Serializable {
+    private static final long serialVersionUID = 1L;
 
-    private BookingQueue queue;
-    private InventoryService inventory;
+    InventoryService inventory;
+    BookingHistory history;
 
-    public BookingProcessor(BookingQueue queue, InventoryService inventory) {
-        this.queue = queue;
+    public SystemState(InventoryService inventory, BookingHistory history) {
         this.inventory = inventory;
+        this.history = history;
     }
+}
 
-    @Override
-    public void run() {
-        while (true) {
-            Reservation r;
+// Persistence Service
+class PersistenceService {
 
-            // Critical section: safely fetch request
-            synchronized (queue) {
-                if (queue.isEmpty()) {
-                    break;
-                }
-                r = queue.getRequest();
-            }
+    private static final String FILE_NAME = "system_state.ser";
 
-            if (r != null) {
-                process(r);
-            }
+    // Save state to file
+    public static void save(SystemState state) {
+        try (ObjectOutputStream oos = new ObjectOutputStream(new FileOutputStream(FILE_NAME))) {
+            oos.writeObject(state);
+            System.out.println("\nSystem state saved successfully.");
+        } catch (IOException e) {
+            System.out.println("Error saving system state: " + e.getMessage());
         }
     }
 
-    private void process(Reservation r) {
-        boolean success = inventory.allocateRoom(r.getRoomType());
+    // Load state from file
+    public static SystemState load() {
+        File file = new File(FILE_NAME);
 
-        if (success) {
-            System.out.println(Thread.currentThread().getName() +
-                    " booked " + r.getRoomType() +
-                    " for " + r.getGuestName());
-        } else {
-            System.out.println(Thread.currentThread().getName() +
-                    " FAILED booking for " + r.getGuestName() +
-                    " (No availability)");
+        if (!file.exists()) {
+            System.out.println("\nNo saved data found. Starting fresh.");
+            return null;
+        }
+
+        try (ObjectInputStream ois = new ObjectInputStream(new FileInputStream(FILE_NAME))) {
+            SystemState state = (SystemState) ois.readObject();
+            System.out.println("\nSystem state loaded successfully.");
+            return state;
+        } catch (IOException | ClassNotFoundException e) {
+            System.out.println("Error loading system state: " + e.getMessage());
+            return null;
         }
     }
 }
 
 // Main Class
-public class UseCase11ConcurrentBookingSimulation {
+public class UseCase12DataPersistenceRecovery {
 
     public static void main(String[] args) {
 
-        // Shared resources
-        BookingQueue queue = new BookingQueue();
-        InventoryService inventory = new InventoryService();
+        // Step 1: Try loading existing state
+        SystemState state = PersistenceService.load();
 
-        // Simulate concurrent requests
-        queue.addRequest(new Reservation("Alice", "Single"));
-        queue.addRequest(new Reservation("Bob", "Single"));
-        queue.addRequest(new Reservation("Charlie", "Single")); // extra
-        queue.addRequest(new Reservation("Diana", "Suite"));
-        queue.addRequest(new Reservation("Eve", "Suite")); // extra
+        InventoryService inventory;
+        BookingHistory history;
 
-        // Create multiple threads
-        Thread t1 = new Thread(new BookingProcessor(queue, inventory), "Thread-1");
-        Thread t2 = new Thread(new BookingProcessor(queue, inventory), "Thread-2");
-        Thread t3 = new Thread(new BookingProcessor(queue, inventory), "Thread-3");
+        if (state != null) {
+            inventory = state.inventory;
+            history = state.history;
+        } else {
+            // Initialize fresh state
+            inventory = new InventoryService();
+            inventory.addRoom("Single", 2);
+            inventory.addRoom("Suite", 1);
 
-        // Start threads
-        t1.start();
-        t2.start();
-        t3.start();
+            history = new BookingHistory();
 
-        // Wait for completion
-        try {
-            t1.join();
-            t2.join();
-            t3.join();
-        } catch (InterruptedException e) {
-            e.printStackTrace();
+            history.addReservation(new Reservation("R101", "Alice", "Single"));
+            history.addReservation(new Reservation("R102", "Bob", "Suite"));
         }
 
-        // Final state
+        // Step 2: Display current state
         inventory.displayInventory();
+        history.display();
+
+        // Step 3: Simulate new booking
+        history.addReservation(new Reservation("R103", "Charlie", "Single"));
+        System.out.println("\nNew booking added.");
+
+        // Step 4: Save state before exit
+        PersistenceService.save(new SystemState(inventory, history));
     }
 }
